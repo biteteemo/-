@@ -1,0 +1,499 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>菜单随机搭配器</title>
+<style>
+  :root{
+    --bg:#f7faf9;
+    --card:#ffffff;
+    --text:#1f2937;
+    --muted:#6b7280;
+    --accent:#10b981;
+    --accent-weak:#d1fae5;
+    --border:#e5e7eb;
+    --chip-bg:#ffffff;
+    --chip-border:#e5e7eb;
+    --chip-text:#111827;
+    --danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1100px;margin:auto;padding:16px}
+  header{
+    display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px
+  }
+  h1{font-size:22px;margin:0}
+  .controls{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center
+  }
+  .btn{
+    background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;cursor:pointer;
+    font-weight:600;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(16,185,129,.25)
+  }
+  .btn.secondary{background:#0ea5e9}
+  .btn.gray{background:#6b7280}
+  .btn.danger{background:var(--danger)}
+  .btn:active{transform:translateY(1px)}
+  .hint{font-size:12px;color:var(--muted);margin:6px 2px 0}
+  .grid{
+    display:grid;gap:14px;grid-template-columns:repeat(2,1fr)
+  }
+  @media (max-width:900px){ .grid{grid-template-columns:1fr} }
+
+  section.card{
+    background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden
+  }
+  .card header{
+    display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border);background:#fbfdfc
+  }
+  .card h2{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+  .badge{
+    font-size:12px;color:#065f46;background:var(--accent-weak);padding:4px 8px;border-radius:999px
+  }
+
+  table{
+    width:100%;border-collapse:separate;border-spacing:0
+  }
+  th, td{
+    padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top
+  }
+  th{
+    text-align:left;font-size:13px;color:var(--muted);font-weight:700;background:#fcfffe;position:sticky;top:0;z-index:1
+  }
+  tr:last-child td{border-bottom:none}
+  .sub{font-size:12px;color:var(--muted)}
+  .chiplist{display:flex;flex-wrap:wrap;gap:8px}
+  .chipitem{
+    padding:6px 10px;border:1px solid var(--chip-border);border-radius:999px;background:var(--chip-bg);font-size:13px;color:var(--chip-text);display:inline-flex;align-items:center;gap:6px
+  }
+  .chipitem .del{
+    color:#9ca3af; cursor:pointer; font-weight:700; line-height:1; border-radius:6px; padding:0 4px;
+  }
+  .chipitem .del:hover{ color:#ef4444; background:#fee2e2 }
+
+  /* 抽取结果卡片 */
+  .result{
+    display:grid;gap:12px;grid-template-columns:repeat(3,1fr);margin-top:12px
+  }
+  @media (max-width:700px){ .result{grid-template-columns:1fr} }
+  .pick{
+    background:#ffffff;border:1px solid var(--border);border-radius:12px;padding:12px;min-height:92px;display:flex;flex-direction:column;gap:6px
+  }
+  .pick h3{margin:0;font-size:14px;color:#065f46}
+  .pick .val{font-size:18px;font-weight:700}
+  .pick .from{font-size:12px;color:var(--muted)}
+  .flash{animation:flash .6s ease}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(16,185,129,.35)} to{box-shadow:0 0 0 12px rgba(16,185,129,0)}}
+
+  footer{
+    margin-top:16px;color:var(--muted);font-size:12px;text-align:center
+  }
+
+  /* 添加表单样式 */
+  .form{
+    display:grid; gap:10px; grid-template-columns:1.2fr 1.2fr 2fr auto; padding:12px; align-items:end
+  }
+  @media (max-width:900px){ .form{ grid-template-columns:1fr } }
+  .form .field{ display:flex; flex-direction:column; gap:6px }
+  .form label{ font-size:12px; color:var(--muted) }
+  .form input, .form select, .form textarea{
+    width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; font-size:14px
+  }
+  .form textarea{ min-height:44px; resize:vertical }
+
+  /* 打印优化 */
+  @media print{
+    .controls, .hint, #toggleAll, #printBtn, #addCard, #resetBtn { display:none !important }
+    body { background:#fff }
+    .wrap { max-width:100%; padding:0 }
+    .grid { display:block }
+    section.card { page-break-inside:avoid; margin-bottom:12px; border:1px solid #ddd }
+    th { position:static !important }
+    .chipitem { border:none; padding:0 }
+  }
+</style>
+<script src="https://puc.poecdn.net/authenticated_preview_page/syncedState.3f7572448765332f3047.js"></script></head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>菜单分类与随机搭配</h1>
+      <div class="controls">
+        <button class="btn" id="pick-mvs">抽：一荤 + 一素 + 一汤</button>
+        <button class="btn secondary" id="pick-mes">抽：一荤 + 一鸡蛋 + 一汤</button>
+        <button class="btn gray" id="pick-mev">抽：一荤 + 一素 + 一鸡蛋</button>
+        <button class="btn" id="pick-all">抽：三套组合</button>
+        <button class="btn danger" id="resetBtn" title="清除你在本地新增/删除的项">重置到初始菜单</button>
+      </div>
+      <div class="hint">点击上方按钮可随机生成搭配；可在下方添加菜品；右侧×可删除单个菜。所有更改仅保存在本机浏览器。</div>
+    </header>
+
+    <!-- 新增：添加菜品 -->
+    <section class="card" id="addCard">
+      <header>
+        <h2>添加菜品</h2>
+        <span class="badge">本机保存</span>
+      </header>
+      <div class="body" style="padding:0 12px 12px">
+        <div class="form">
+          <div class="field">
+            <label for="category">分类</label>
+            <select id="category">
+              <option value="meat">荤菜</option>
+              <option value="egg">炒蛋类</option>
+              <option value="veg">素菜</option>
+              <option value="soup">汤</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="group">子类/分组（可选，留空则放到“未分组”）</label>
+            <input id="group" placeholder="如：牛肉、鸡肉/鸡杂、清炒/热炒…">
+          </div>
+          <div class="field">
+            <label for="items">菜名（支持多个，逗号、顿号或换行分隔）</label>
+            <textarea id="items" placeholder="例如：小炒牛肉、西芹炒牛肉（可多行）"></textarea>
+          </div>
+          <button class="btn" id="addBtn">添加</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 抽取结果区域 -->
+    <section class="card">
+      <header>
+        <h2>随机搭配结果</h2>
+        <span class="badge" id="badge-time">—</span>
+      </header>
+      <div class="body" style="padding:12px">
+        <div class="result" id="result"></div>
+      </div>
+    </section>
+
+    <!-- 清单表格 -->
+    <div class="grid">
+      <!-- 荤菜 -->
+      <section class="card" data-section="">
+        <header>
+          <h2>荤菜</h2>
+          <span class="badge" data-count=""></span>
+        </header>
+        <div class="body">
+          <table>
+            <thead>
+              <tr><th style="width:26%">子类</th><th>菜品</th></tr>
+            </thead>
+            <tbody id="tb-meat"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 炒蛋类 -->
+      <section class="card" data-section="">
+        <header>
+          <h2>炒蛋类</h2>
+          <span class="badge" data-count=""></span>
+        </header>
+        <div class="body">
+          <table>
+            <thead>
+              <tr><th style="width:26%">说明</th><th>菜品</th></tr>
+            </thead>
+            <tbody id="tb-egg"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 素菜 -->
+      <section class="card" data-section="">
+        <header>
+          <h2>素菜</h2>
+          <span class="badge" data-count=""></span>
+        </header>
+        <div class="body">
+          <table>
+            <thead>
+              <tr><th style="width:26%">说明</th><th>菜品</th></tr>
+            </thead>
+            <tbody id="tb-veg"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 汤 -->
+      <section class="card" data-section="">
+        <header>
+          <h2>汤</h2>
+          <span class="badge" data-count=""></span>
+        </header>
+        <div class="body">
+          <table>
+            <thead>
+              <tr><th style="width:26%">类型</th><th>菜品</th></tr>
+            </thead>
+            <tbody id="tb-soup"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      说明：若“空心菜”做法含肉则归荤菜；无肉则归素菜。抽取为等概率随机，可按需自行增删菜品。
+    </footer>
+  </div>
+
+<script>
+  // 初始菜单（作为常量，用于重置）
+  const initialData = {
+    meat: [
+      { group: "牛肉", items: ["酸菜炒牛肉","油菜炒牛肉","苦瓜牛肉"] },
+      { group: "鸡肉/鸡杂", items: ["菠萝鸡","香菇滑鸡","可乐鸡翅","酸辣鸡杂","芹菜炒鸡"] },
+      { group: "猪肉/腊肉/内脏", items: [
+        "辣椒炒肉","四季豆炒肉","豆角炒肉","扁豆炒肉","花菜炒肉","土豆炒肉","莲藕炒肉","芹菜炒肉",
+        "洋葱炒肉","红萝卜炒肉","豆芽炒肉","蒜苔炒肉","西兰花炒肉","茄子炒肉","香干炒肉","油豆腐炒肉",
+        "木耳炒肉","苦瓜炒肉","家常豆腐炒肉","蘑菇炒肉","香菇炒肉","腐竹炒肉","火腿炒肉","空心菜炒肉",
+        "包菜回锅肉","农家小炒肉","酸豆角腊肉","蒜苔腊肉","尖椒猪肝","肉丝炒笋","葱油蛏子","蒸鱼","煎鱼",
+        "蒸排骨","红烧排骨"
+      ]}
+    ],
+    egg: [
+      { group: "家常炒蛋", items: ["西红柿炒蛋","苦瓜炒蛋","辣椒炒蛋","洋葱炒蛋","韭菜炒蛋"] },
+      { group: "蒸/饼", items: ["葱花蛋饼","蒸蛋"] }
+    ],
+    veg: [
+      { group: "清炒/热炒", items: ["爆炒空心菜（无肉）"] },
+      { group: "酸辣/拌", items: ["酸辣土豆丝","苋菜皮蛋"] }
+    ],
+    soup: [
+      { group: "蛋/豆制品汤", items: ["西红柿蛋汤","豆腐汤","紫菜蛋汤","玉米羹","腐竹鸡蛋汤"] },
+      { group: "荤汤", items: ["鱼头汤","冬瓜肉汤"] }
+    ]
+  };
+
+  // 数据读写：localStorage
+  const LS_KEY = "menu-picker-data-v1";
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(!raw) return structuredClone(initialData);
+      const obj = JSON.parse(raw);
+      // 简单结构校验，缺项则补齐
+      ["meat","egg","veg","soup"].forEach(k=>{
+        if(!obj[k]) obj[k] = structuredClone(initialData[k]);
+      });
+      return obj;
+    }catch(e){
+      console.warn("读取本地数据失败，使用初始数据", e);
+      return structuredClone(initialData);
+    }
+  }
+
+  function saveData(){
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+  }
+
+  // 运行时数据
+  let data = loadData();
+
+  // 渲染分类表格
+  function renderSection(tbodyId, sections, catKey){
+    const tb = document.getElementById(tbodyId);
+    tb.innerHTML = "";
+    sections.forEach((sec, gi)=>{
+      const tr = document.createElement("tr");
+      const th = document.createElement("td");
+      th.innerHTML = `<strong>${sec.group}</strong>`;
+      const td = document.createElement("td");
+
+      const chips = document.createElement("div");
+      chips.className = "chiplist";
+      sec.items.forEach((x, ii)=>{
+        const span = document.createElement("span");
+        span.className = "chipitem";
+        span.innerHTML = `<span>${x}</span><span class="del" title="删除">×</span>`;
+        span.querySelector(".del").addEventListener("click", ()=>{
+          if(confirm(`确认删除【${x}】？`)){
+            sec.items.splice(ii,1);
+            if(sec.items.length===0){
+              // 若该分组空了，删除分组
+              data[catKey].splice(gi,1);
+            }
+            saveData();
+            renderAll();
+          }
+        });
+        chips.appendChild(span);
+      });
+
+      td.appendChild(chips);
+      tr.appendChild(th);
+      tr.appendChild(td);
+      tb.appendChild(tr);
+    });
+    // 统计数量
+    const count = sections.reduce((s,sec)=>s+sec.items.length,0);
+    const badge = tb.closest("section").querySelector("[data-count]");
+    badge.textContent = `${count} 道`;
+  }
+
+  function renderAll(){
+    renderSection("tb-meat", data.meat, "meat");
+    renderSection("tb-egg",  data.egg,  "egg");
+    renderSection("tb-veg",  data.veg,  "veg");
+    renderSection("tb-soup", data.soup, "soup");
+    // 更新扁平列表
+    listMeat = flatItems(data.meat);
+    listEgg  = flatItems(data.egg);
+    listVeg  = flatItems(data.veg);
+    listSoup = flatItems(data.soup);
+  }
+
+  // 扁平化
+  function flatItems(sections){
+    return sections.reduce((arr,sec)=>arr.concat(sec.items),[]);
+  }
+  let listMeat = flatItems(data.meat);
+  let listEgg  = flatItems(data.egg);
+  let listVeg  = flatItems(data.veg);
+  let listSoup = flatItems(data.soup);
+
+  // 随机相关
+  function pickOne(arr, exclude = []){
+    const pool = arr.filter(x=>!exclude.includes(x));
+    if(pool.length===0) return null;
+    const idx = Math.floor(Math.random()*pool.length);
+    return pool[idx];
+  }
+
+  function resultBlock(title, value, from){
+    return `
+      <div class="pick flash">
+        <h3>${title}</h3>
+        <div class="val">${value || "—"}</div>
+        <div class="from">${from}</div>
+      </div>
+    `;
+  }
+
+  function setTimeBadge(){
+    const t = new Date();
+    const s = t.toLocaleString('zh-CN', { hour12:false });
+    document.getElementById("badge-time").textContent = `生成时间：${s}`;
+  }
+
+  function comboMeatVegSoup(){
+    const meat = pickOne(listMeat);
+    const veg  = pickOne(listVeg);
+    const soup = pickOne(listSoup);
+    showResults([
+      {t:"荤菜", v:meat, f:"等概率随机"},
+      {t:"素菜", v:veg,  f:"等概率随机"},
+      {t:"汤",   v:soup, f:"等概率随机"}
+    ]);
+  }
+
+  function comboMeatEggSoup(){
+    const meat = pickOne(listMeat);
+    const egg  = pickOne(listEgg);
+    const soup = pickOne(listSoup);
+    showResults([
+      {t:"荤菜", v:meat, f:"等概率随机"},
+      {t:"鸡蛋类", v:egg,  f:"等概率随机"},
+      {t:"汤",   v:soup, f:"等概率随机"}
+    ]);
+  }
+
+  function comboMeatVegEgg(){
+    const meat = pickOne(listMeat);
+    const veg  = pickOne(listVeg);
+    const egg  = pickOne(listEgg);
+    showResults([
+      {t:"荤菜", v:meat, f:"等概率随机"},
+      {t:"素菜", v:veg,  f:"等概率随机"},
+      {t:"鸡蛋类", v:egg, f:"等概率随机"}
+    ]);
+  }
+
+  function comboAll(){
+    const box = document.getElementById("result");
+    box.innerHTML = "";
+    setTimeBadge();
+    const groups = [
+      { title:"一荤 + 一素 + 一汤", fn: comboMeatVegSoup },
+      { title:"一荤 + 一鸡蛋 + 一汤", fn: comboMeatEggSoup },
+      { title:"一荤 + 一素 + 一鸡蛋", fn: comboMeatVegEgg }
+    ];
+    groups.forEach(g=>{
+      const h = document.createElement("div");
+      h.className = "pick";
+      h.innerHTML = `<h3>${g.title}</h3><div class="val" style="font-weight:500;color:#6b7280">正在抽取…</div>`;
+      box.appendChild(h);
+    });
+    setTimeout(()=>comboMeatVegSoup(), 120);
+    setTimeout(()=>comboMeatEggSoup(), 240);
+    setTimeout(()=>comboMeatVegEgg(), 360);
+  }
+
+  function showResults(items){
+    const box = document.getElementById("result");
+    box.innerHTML = items.map(x=>resultBlock(x.t, x.v, x.f)).join("");
+    setTimeBadge();
+  }
+
+  // 绑定按钮
+  document.getElementById("pick-mvs").addEventListener("click", comboMeatVegSoup);
+  document.getElementById("pick-mes").addEventListener("click", comboMeatEggSoup);
+  document.getElementById("pick-mev").addEventListener("click", comboMeatVegEgg);
+  document.getElementById("pick-all").addEventListener("click", comboAll);
+
+  // 添加菜品逻辑
+  document.getElementById("addBtn").addEventListener("click", ()=>{
+    const cat = document.getElementById("category").value;     // meat/egg/veg/soup
+    let group = document.getElementById("group").value.trim();
+    if(!group) group = "未分组";
+    const raw = document.getElementById("items").value;
+    // 分隔：逗号、中文顿号、换行、分号
+    let items = raw.split(/[\n,，、;；]+/).map(s=>s.trim()).filter(Boolean);
+    if(items.length===0){ alert("请至少输入一个菜名"); return; }
+
+    // 查找或创建分组
+    let sec = data[cat].find(s=>s.group===group);
+    if(!sec){
+      sec = { group, items: [] };
+      data[cat].push(sec);
+    }
+    // 去重：避免同组内重复
+    const existed = new Set(sec.items);
+    let added = 0;
+    items.forEach(name=>{
+      if(!existed.has(name)){
+        sec.items.push(name);
+        existed.add(name);
+        added++;
+      }
+    });
+
+    if(added===0){
+      alert("没有新增项目（可能都已存在该分组）。");
+    }else{
+      saveData();
+      renderAll();
+      // 清空输入但保留上次分类和分组，便于连续添加
+      document.getElementById("items").value = "";
+    }
+  });
+
+  // 重置
+  document.getElementById("resetBtn").addEventListener("click", ()=>{
+    if(confirm("将清除你在本机的所有新增/删除，恢复到初始菜单。确定吗？")){
+      localStorage.removeItem(LS_KEY);
+      data = structuredClone(initialData);
+      renderAll();
+    }
+  });
+
+  // 初次渲染
+  renderAll();
+</script>
+
+
+</body></html>
